@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign to Text – ASL fingerspelling for meetings</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --muted: #6b7280; --line: #e3e6eb;
+    --accent: #2563eb; --accent-soft: #e8efff; --ok: #16a34a; --warn: #ea8a0c; --danger: #dc2626;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #14171c; --card: #1d2128; --text: #e8eaee; --muted: #9aa2ae; --line: #2e333c;
+            --accent: #6b9bff; --accent-soft: #23304a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid var(--line); background: var(--card); flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  #status { margin-left: auto; font-size: 13px; color: var(--muted); }
+  main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(330px, 1fr); gap: 16px; padding: 16px 20px; max-width: 1440px; margin: 0 auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .side { display: flex; flex-direction: column; gap: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .stage { position: relative; align-self: start; }
+  #view { width: 100%; height: auto; display: block; border-radius: 8px; background: #000; }
+  #startBox { position: absolute; inset: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; color: #fff; background: rgba(0,0,0,.6); border-radius: 8px; min-height: 260px; }
+  #startBox p { max-width: 440px; margin: 0; font-size: 14px; opacity: .9; line-height: 1.5; }
+  #hint { margin-top: 10px; font-size: 15px; min-height: 22px; color: var(--warn); }
+  button, select { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  button.big { font-size: 16px; padding: 10px 22px; }
+  button[hidden] { display: none; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .letterBox { display: flex; align-items: center; gap: 14px; }
+  #letter { font-size: 52px; font-weight: 700; width: 88px; height: 88px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: var(--accent-soft); color: var(--accent); }
+  #letter.unsure { color: var(--warn); }
+  #letter.motion { color: var(--ok); }
+  .meter { height: 9px; background: var(--line); border-radius: 5px; overflow: hidden; }
+  .meter > div { height: 100%; width: 0; background: var(--ok); transition: width .08s linear; }
+  #holdMeter > div { background: var(--accent); }
+  #holdMeter.repeat > div { background: var(--warn); }
+  .label { font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+  #alt { font-size: 13px; color: var(--muted); min-height: 18px; margin-top: 6px; }
+  #sentence { font-size: 30px; font-weight: 600; min-height: 46px; letter-spacing: .5px; word-break: break-word; padding: 4px 0; }
+  #sentence .cursor { color: var(--accent); animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  #countdown { font-size: 14px; color: var(--warn); min-height: 20px; }
+  #suggestions button { font-weight: 600; }
+  kbd { font-family: ui-monospace, monospace; font-size: 11px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; color: var(--muted); }
+  #history, #theirList { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow-y: auto; font-size: 15px; }
+  #history li, #theirList li { padding: 6px 0; border-bottom: 1px solid var(--line); display: flex; gap: 10px; }
+  #history time, #theirList time { color: var(--muted); font-size: 12px; min-width: 44px; padding-top: 2px; }
+  #theirInterim { font-size: 15px; color: var(--muted); font-style: italic; min-height: 22px; padding-top: 6px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  .setting { display: grid; grid-template-columns: 160px 1fr 58px; align-items: center; gap: 8px; margin: 8px 0; font-size: 14px; }
+  .setting output { text-align: right; color: var(--muted); }
+  .help { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  #guide { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; margin-top: 10px; }
+  #guide div { font-size: 13px; line-height: 1.4; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; }
+  #guide div b { font-size: 16px; margin-right: 6px; }
+  #guide div.active { border-color: var(--accent); background: var(--accent-soft); }
+  /* Meeting view: just the video, the sentence and the captions – made for screen sharing */
+  body.meeting main { grid-template-columns: minmax(0, 1fr) 360px; max-width: none; }
+  body.meeting .side > .card:not(.keep) { display: none; }
+  body.meeting header .help { display: none; }
+  @media (max-width: 1000px) { body.meeting main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sign to Text</h1>
+  <span class="help">ASL fingerspelling for online meetings</span>
+  <button id="meetingBtn">Meeting view</button>
+  <span id="status">Loading…</span>
+</header>
+
+<main>
+  <section class="card stage">
+    <canvas id="view" width="1280" height="720"></canvas>
+    <div id="startBox">
+      <button id="startBtn" class="primary big" disabled>Loading…</button>
+      <p>Your camera stays on your computer, nothing is uploaded. In a meeting, share this tab
+         with "share tab audio" on, so others can read and hear what you sign.</p>
+    </div>
+    <div id="hint"></div>
+    <video id="video" playsinline muted style="display:none"></video>
+  </section>
+
+  <section class="side">
+    <div class="card keep">
+      <div class="letterBox">
+        <div id="letter">–</div>
+        <div style="flex:1">
+          <div class="label" style="margin-top:0">Confidence <span id="confText"></span></div>
+          <div class="meter" id="confMeter"><div></div></div>
+          <div class="label">Hold to type <span id="holdText"></span></div>
+          <div class="meter" id="holdMeter"><div></div></div>
+          <div id="alt"></div>
+        </div>
+      </div>
+
+      <div class="label">Your sentence</div>
+      <div id="sentence"><span class="cursor">|</span></div>
+      <div id="countdown"></div>
+      <div class="row" id="suggestions"></div>
+
+      <div class="row" style="margin-top:10px">
+        <button id="sendBtn" class="primary">Send <kbd>Enter</kbd></button>
+        <button id="undoBtn" hidden>Undo send</button>
+        <button id="spaceBtn">Space</button>
+        <button id="delBtn">Delete</button>
+        <button id="clearBtn">Clear <kbd>Esc</kbd></button>
+        <button id="speakBtn">Speak</button>
+      </div>
+    </div>
+
+    <div class="card keep">
+      <div class="row" style="justify-content:space-between">
+        <div class="label" style="margin:0">What others say</div>
+        <div class="row">
+          <select id="lang" aria-label="Caption language">
+            <option value="en-US">English</option>
+            <option value="ar-JO">العربية</option>
+          </select>
+          <button id="listenBtn">Start captions</button>
+        </div>
+      </div>
+      <div id="theirInterim"></div>
+      <ul id="theirList"></ul>
+      <p class="help" id="captionHelp">Captions use your microphone, so play the meeting through speakers
+        (not headphones). Works in Chrome and Edge, needs internet.</p>
+    </div>
+
+    <div class="card">
+      <div class="label" style="margin-top:0">Quick phrases</div>
+      <div class="row" id="phrases"></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div class="label" style="margin:0">Sent messages</div>
+        <button id="saveBtn">Save transcript</button>
+      </div>
+      <ul id="history"></ul>
+    </div>
+
+    <div class="card">
+      <details id="guideBox">
+        <summary>Alphabet guide</summary>
+        <p class="help">The letter the app sees right now is highlighted. J and Z are signed with movement.</p>
+        <div id="guide"></div>
+      </details>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>Settings</summary>
+        <div class="setting"><label for="hold">Hold time</label><input id="hold" type="range" min="0.5" max="2.5" step="0.1" value="1.0"><output id="holdOut"></output></div>
+        <div class="setting"><label for="threshold">Confidence needed</label><input id="threshold" type="range" min="0.5" max="0.95" step="0.05" value="0.7"><output id="thresholdOut"></output></div>
+        <div class="setting"><label for="smooth">Smoothing frames</label><input id="smooth" type="range" min="5" max="30" step="1" value="12"><output id="smoothOut"></output></div>
+        <div class="setting"><label for="autosend">Auto-send after</label><input id="autosend" type="range" min="0" max="8" step="0.5" value="4"><output id="autosendOut"></output></div>
+        <div class="setting"><label for="captionSize">Caption size</label><input id="captionSize" type="range" min="0.8" max="1.8" step="0.1" value="1.2"><output id="captionSizeOut"></output></div>
+        <div class="setting"><label for="repeatOn">Hold longer to repeat</label><input id="repeatOn" type="checkbox" checked><span></span></div>
+        <div class="setting"><label for="motionOn">J and Z by movement</label><input id="motionOn" type="checkbox" checked><span></span></div>
+        <div class="setting"><label for="voiceOn">Speak sent messages</label><input id="voiceOn" type="checkbox" checked><span></span></div>
+        <div class="setting"><label for="copyOn">Copy sent messages</label><input id="copyOn" type="checkbox" checked><span></span></div>
+        <div class="setting"><label for="theirOnVideo">Show their words on video</label><input id="theirOnVideo" type="checkbox"><span></span></div>
+        <p class="help">Auto-send: when your hand is out of view for this long, the sentence is sent (0 = off).
+          A countdown shows first, raise your hand to cancel it. Hold longer to repeat: keep holding a letter
+          and it is typed again (orange bar), for double letters like LL.</p>
+        <p class="help">Keys: <kbd>Enter</kbd> send · <kbd>⌫</kbd> delete · <kbd>Esc</kbd> clear ·
+          <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> suggestion · <kbd>⌘/Ctrl Z</kbd> undo send · letter keys type letters.</p>
+        <button id="resetBtn">Reset settings</button>
+      </details>
+    </div>
+  </section>
+</main>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
