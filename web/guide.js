@@ -1,0 +1,33 @@
+// Short descriptions of each sign, shown in the alphabet guide.
+// The model learned the signs as they appear in its training pictures
+// (Kaggle ASL Alphabet and ASL-HG), so signing them like this works best.
+export const GUIDE = {
+  A: "Fist, thumb resting against the side of the index finger.",
+  B: "Flat hand, fingers together pointing up, thumb folded across the palm.",
+  C: "Fingers and thumb curved into a C shape.",
+  D: "Index finger up, the other fingers curl to touch the thumb.",
+  E: "Fingertips bent down over the thumb, which is tucked under them.",
+  F: "Index finger and thumb touch in a circle, other three fingers up.",
+  G: "Index finger and thumb point sideways, hand turned to the side.",
+  H: "Index and middle fingers together, pointing sideways.",
+  I: "Fist with the little finger up.",
+  J: "Little finger up (like I), then draw a hook downward with it. (movement)",
+  K: "Index and middle fingers up, thumb between them.",
+  L: "Thumb and index finger make an L.",
+  M: "Thumb tucked under the first three fingers.",
+  N: "Thumb tucked under the first two fingers.",
+  O: "All fingertips curve to touch the thumb, making an O.",
+  P: "Like K, but pointing down.",
+  Q: "Like G, but pointing down.",
+  R: "Index and middle fingers crossed.",
+  S: "Fist with the thumb across the front of the fingers.",
+  T: "Fist with the thumb tucked between the index and middle fingers.",
+  U: "Index and middle fingers up, together.",
+  V: "Index and middle fingers up, spread apart.",
+  W: "Index, middle and ring fingers up and spread.",
+  X: "Index finger bent like a hook, other fingers in a fist.",
+  Y: "Thumb and little finger out, the other fingers folded.",
+  Z: "Index finger points and draws a Z in the air. (movement)",
+  space: "The dataset's space sign, or use the Space button / space bar.",
+  del: "The dataset's delete sign, or use the Delete button / backspace.",
+};

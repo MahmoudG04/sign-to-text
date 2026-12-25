@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign to Text – accuracy test</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 900px; margin: 30px auto; padding: 0 20px; color: #1d2330; }
+  @media (prefers-color-scheme: dark) { body { background: #14171c; color: #e8eaee; } td, th { border-color: #2e333c !important; } }
+  h1 { font-size: 22px; }
+  .box { border: 1px solid #d6dae0; border-radius: 10px; padding: 14px; margin: 14px 0; }
+  button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid #2563eb; background: #2563eb; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  progress { width: 100%; height: 14px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  td, th { border-bottom: 1px solid #e3e6eb; padding: 5px 8px; text-align: right; }
+  td:first-child, th:first-child { text-align: left; }
+  .big { font-size: 20px; font-weight: 600; }
+  .muted { color: #6b7280; font-size: 14px; }
+</style>
+</head>
+<body>
+<h1>Accuracy test: browser version vs. Python</h1>
+<p class="muted">This runs the browser's MediaPipe and the exported model on a folder of test pictures
+(one sub-folder per letter, like <code>asl_alphabet_test_new_hands</code>) and compares the result with Python.
+Nothing is uploaded.</p>
+
+<div class="box">
+  <p><b>1.</b> Choose the test folder: <input id="folder" type="file" webkitdirectory multiple></p>
+  <p><b>2.</b> <button id="run" disabled>Run test</button> <span id="status" class="muted">Loading…</span></p>
+  <progress id="progress" value="0" max="1"></progress>
+</div>
+
+<div id="summary" class="box" style="display:none"></div>
+<div id="table" class="box" style="display:none"></div>
+
+<script type="module">
+import { loadVision, createHandLandmarker, loadModel, handFeatures, predict, argmax } from "./common.js";
+
+const $ = (id) => document.getElementById(id);
+const canvas = document.createElement("canvas");
+const ctx = canvas.getContext("2d");
+let model, landmarker, files = [];
+
+async function init() {
+  try {
+    model = await loadModel();
+    landmarker = await createHandLandmarker(await loadVision(), "IMAGE", 0.5);
+    $("status").textContent = `Ready · model ${model.source} (${model.features})`;
+    $("run").disabled = files.length === 0;
+  } catch (e) {
+    $("status").textContent = "Error: " + e.message;
+  }
+}
+
+$("folder").onchange = (e) => {
+  const known = new Set(model ? model.labels.map((l) => l.toLowerCase()) : []);
+  files = [...e.target.files].filter((f) => /\.(jpe?g|png)$/i.test(f.name)).map((f) => {
+    const parts = f.webkitRelativePath.split("/");
+    return { file: f, label: parts[parts.length - 2] };
+  }).filter((f) => !model || known.has(f.label.toLowerCase()));
+  $("status").textContent = `${files.length} pictures found`;
+  $("run").disabled = !model || files.length === 0;
+};
+
+$("run").onclick = async () => {
+  $("run").disabled = true;
+  const index = new Map(model.labels.map((l, i) => [l.toLowerCase(), i]));
+  const stats = new Map();
+  let detected = 0, correct = 0;
+  const confusion = new Map();
+  const start = performance.now();
+
+  for (let n = 0; n < files.length; n++) {
+    const { file, label } = files[n];
+    const name = model.labels[index.get(label.toLowerCase())];
+    const s = stats.get(name) || { images: 0, detected: 0, correct: 0 };
+    s.images++;
+    const bitmap = await createImageBitmap(file);
+    canvas.width = bitmap.width; canvas.height = bitmap.height;
+    ctx.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const result = landmarker.detect(canvas);
+    if (result.landmarks && result.landmarks.length) {
+      s.detected++; detected++;
+      const probs = predict(model, handFeatures(result.landmarks[0], canvas.width, canvas.height, model.useZ));
+      const pred = model.labels[argmax(probs)];
+      if (pred === name) { s.correct++; correct++; }
+      else { const key = `${name} → ${pred}`; confusion.set(key, (confusion.get(key) || 0) + 1); }
+    }
+    stats.set(name, s);
+    if (n % 10 === 0) { $("progress").value = (n + 1) / files.length; $("status").textContent = `${n + 1} / ${files.length}`; await new Promise((r) => setTimeout(r)); }
+  }
+  $("progress").value = 1;
+  const secs = ((performance.now() - start) / 1000).toFixed(0);
+  $("status").textContent = `Done in ${secs} s`;
+
+  const pct = (a, b) => (b ? (100 * a / b).toFixed(1) + "%" : "–");
+  const top = [...confusion.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6)
+    .map(([k, v]) => `${k} (${v})`).join(", ") || "none";
+  $("summary").style.display = "block";
+  $("summary").innerHTML = `
+    <div class="big">Browser: ${pct(correct, detected)} on detected hands · ${pct(correct, files.length)} overall</div>
+    <p>Pictures: ${files.length} · hand found: ${detected} (${pct(detected, files.length)})</p>
+    <p class="muted">Python result for the same model on the same folder is in <code>results/experiments.csv</code>
+    (for the "selected" model on the 870 new-hands pictures: 95.0% on detected hands, 88.9% overall).
+    If the browser is within about 1–2 points, the web app works like the Python app.</p>
+    <p class="muted">Most common mistakes: ${top}</p>`;
+
+  const rows = model.labels.filter((l) => stats.has(l)).map((l) => {
+    const s = stats.get(l);
+    return `<tr><td>${l}</td><td>${s.images}</td><td>${s.detected}</td><td>${s.correct}</td><td>${pct(s.correct, s.detected)}</td></tr>`;
+  }).join("");
+  $("table").style.display = "block";
+  $("table").innerHTML = `<table><tr><th>Letter</th><th>Pictures</th><th>Hand found</th><th>Correct</th><th>Accuracy</th></tr>${rows}</table>`;
+  $("run").disabled = false;
+};
+
+init();
+</script>
+</body>
+</html>
